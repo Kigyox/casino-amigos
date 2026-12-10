@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Casino entre amigos</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎰</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Aviso si falta configurar Supabase -->
+  <section id="setup" class="center-screen" hidden>
+    <div class="card narrow">
+      <h1>🎰 Falta configurar la base de datos</h1>
+      <p>Rellena <code>SUPABASE_URL</code> y <code>SUPABASE_ANON_KEY</code> en <code>js/config.js</code>.
+         Los pasos están en el <code>README.md</code> del repositorio.</p>
+    </div>
+  </section>
+
+  <!-- Login / registro -->
+  <section id="auth" class="center-screen" hidden>
+    <div class="card narrow">
+      <div class="brand big">🎰 <span>Casino entre amigos</span></div>
+      <p class="muted">Apunta lo que metes, lo que sacas, y mira quién va ganando.</p>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-mode="login">Entrar</button>
+        <button type="button" class="tab" data-mode="registro">Crear cuenta</button>
+      </div>
+      <form id="auth-form" autocomplete="on">
+        <label>Usuario
+          <input name="usuario" required minlength="3" maxlength="20" autocomplete="username"
+                 placeholder="ej: ivan" pattern="[A-Za-z0-9_]{3,20}">
+        </label>
+        <label>Contraseña
+          <input name="password" type="password" required minlength="6" autocomplete="current-password">
+        </label>
+        <p class="hint" id="auth-hint">Letras, números o _ (3–20). Contraseña mínimo 6 caracteres.</p>
+        <button class="btn primary full" type="submit" id="auth-submit">Entrar</button>
+        <p class="error" id="auth-error" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Aplicación -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">🎰 <span>Casino entre amigos</span></div>
+      <div class="user">
+        <span id="me-name"></span>
+        <button class="btn ghost small" id="logout">Salir</button>
+      </div>
+    </header>
+
+    <nav class="nav">
+      <button class="nav-btn active" data-view="resumen">Mi resumen</button>
+      <button class="nav-btn" data-view="historial">Mi historial</button>
+      <button class="nav-btn" data-view="ranking">Ranking</button>
+    </nav>
+
+    <main>
+      <!-- MI RESUMEN -->
+      <section id="view-resumen" class="view">
+        <div class="grid-2">
+          <div class="card">
+            <h2 id="form-title">Nueva visita</h2>
+            <form id="form-sesion">
+              <div class="row">
+                <label>Fecha <input type="date" name="fecha" required></label>
+                <label>Casino / lugar <input name="lugar" maxlength="60" list="lugares" placeholder="ej: Gran Casino"></label>
+              </div>
+              <div class="row">
+                <label>He metido (€) <input type="number" name="entrada" min="0" step="0.01" required inputmode="decimal" placeholder="0,00"></label>
+                <label>He salido con (€) <input type="number" name="salida" min="0" step="0.01" required inputmode="decimal" placeholder="0,00"></label>
+              </div>
+              <label>Notas <input name="notas" maxlength="280" placeholder="Opcional: ruleta, blackjack..."></label>
+              <div class="preview">Resultado: <strong id="preview">—</strong></div>
+              <div class="actions">
+                <button type="button" class="btn ghost" id="cancel-edit" hidden>Cancelar</button>
+                <button class="btn primary" type="submit" id="save-btn">Guardar visita</button>
+              </div>
+            </form>
+            <datalist id="lugares"></datalist>
+          </div>
+
+          <div class="card">
+            <h2>Mis números</h2>
+            <div class="stats" id="stats"></div>
+            <h3 class="sub">Evolución del balance</h3>
+            <div id="chart" class="chart"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MI HISTORIAL -->
+      <section id="view-historial" class="view" hidden>
+        <div class="card">
+          <h2>Mi historial</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Fecha</th><th>Lugar</th><th class="num">Metido</th><th class="num">Salida</th><th class="num">Resultado</th><th>Notas</th><th></th></tr></thead>
+              <tbody id="historial-body"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="historial-empty" hidden>Todavía no has apuntado ninguna visita.</p>
+        </div>
+      </section>
+
+      <!-- RANKING -->
+      <section id="view-ranking" class="view" hidden>
+        <div class="filters">
+          <span class="muted">Periodo:</span>
+          <button class="chip active" data-periodo="todo">Todo</button>
+          <button class="chip" data-periodo="anio">Este año</button>
+          <button class="chip" data-periodo="mes">Este mes</button>
+          <button class="chip" data-periodo="30d">Últimos 30 días</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>🏆 Los que más ganan</h2>
+            <ol class="podium" id="rank-ganan"></ol>
+          </div>
+          <div class="card">
+            <h2>💸 Los que más pierden</h2>
+            <ol class="podium" id="rank-pierden"></ol>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card record">
+            <h3>Mejor visita</h3>
+            <div id="record-mejor"></div>
+          </div>
+          <div class="card record">
+            <h3>Peor visita</h3>
+            <div id="record-peor"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Clasificación general</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Jugador</th><th class="num">Visitas</th><th class="num">Total metido</th><th class="num">Balance</th><th class="num">% ganadas</th><th class="num">Rentab.</th></tr></thead>
+              <tbody id="general-body"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="general-empty" hidden>No hay visitas en este periodo.</p>
+        </div>
+
+        <div class="card">
+          <h2>Últimas visitas del grupo</h2>
+          <ul class="feed" id="feed"></ul>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">Juega con cabeza. Esto es solo para llevar la cuenta entre amigos.</footer>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
