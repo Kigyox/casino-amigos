@@ -355,3 +355,133 @@ select option { background: #062a1c; color: var(--text); }
 .grupo-actions { margin-top: auto; display: flex; justify-content: space-between; gap: .5rem; }
 .btn.danger { background: transparent; color: var(--neg); border-color: rgba(255,100,117,.4); }
 .btn.danger:hover { border-color: var(--neg); }
+
+/* =====================================================================
+   TRAGAPERRAS
+   ===================================================================== */
+.slot-overlay {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,.55), rgba(0,0,0,.85));
+  backdrop-filter: blur(3px);
+  opacity: 0; transition: opacity .25s ease; overflow: hidden;
+}
+.slot-overlay.show { opacity: 1; }
+
+.slot-machine {
+  --slot-h: 96px;
+  position: relative; width: min(380px, 92vw); text-align: center;
+  padding: 0 1.2rem 1.4rem; border-radius: 26px 26px 18px 18px;
+  background:
+    linear-gradient(180deg, #7a0f1d 0%, #4a0810 55%, #2a0408 100%) padding-box,
+    var(--gold-grad) border-box;
+  border: 3px solid transparent;
+  box-shadow: inset 0 0 0 6px rgba(0,0,0,.25), inset 0 0 0 7px rgba(232,194,90,.35),
+              0 30px 80px rgba(0,0,0,.7), 0 0 60px rgba(232,194,90,.15);
+  transform: scale(.85) translateY(20px); transition: transform .35s cubic-bezier(.2,1.4,.4,1);
+}
+.slot-overlay.show .slot-machine { transform: none; }
+.slot-machine > .bulbs { margin: 0 -1.2rem 1rem; border-radius: 22px 22px 0 0; background-color: #1a0d05; border-bottom: 2px solid var(--gold-lo); height: 18px; }
+.slot-machine.done.jackpot > .bulbs, .slot-machine.done.gana > .bulbs { animation-duration: .25s; }
+
+.slot-title {
+  font-family: var(--display); font-weight: 900; text-transform: uppercase; letter-spacing: .25em; font-size: .8rem;
+  color: var(--gold); margin-bottom: .9rem;
+}
+.slot-title b { display: block; font-size: 2rem; letter-spacing: .12em; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #000); }
+
+.slot-sound { position: absolute; top: 26px; right: 14px; background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 999px; width: 34px; height: 34px; cursor: pointer; font-size: 1rem; }
+
+.slot-window {
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  padding: 10px; border-radius: 14px; background: #0a0604;
+  box-shadow: inset 0 0 0 2px var(--gold-lo), inset 0 6px 18px rgba(0,0,0,.9);
+}
+.reel {
+  height: var(--slot-h); overflow: hidden; border-radius: 8px; position: relative;
+  background: linear-gradient(180deg, #cfc8b8 0%, #fffdf6 30%, #fffdf6 70%, #cfc8b8 100%);
+}
+.reel::after { /* sombra de cilindro */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0,0,0,.45), transparent 28%, transparent 72%, rgba(0,0,0,.45));
+}
+.strip { will-change: transform; }
+.sym { height: var(--slot-h); display: grid; place-items: center; font-size: 3rem; line-height: 1; user-select: none; }
+.seven { font-family: var(--display); font-weight: 900; font-size: 3.6rem; color: #d7263d; -webkit-text-stroke: 2px #8a6418; text-shadow: 0 3px 0 #6b0f19; }
+.payline { position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; background: rgba(215,38,61,.55); pointer-events: none; box-shadow: 0 0 6px rgba(215,38,61,.8); }
+
+.slot-result { min-height: 5.2rem; margin: 1rem 0 .6rem; }
+.slot-msg { font-family: var(--display); font-weight: 800; letter-spacing: .06em; color: var(--gold-hi); font-size: 1.15rem; }
+.slot-amt { font-family: var(--display); font-weight: 900; font-size: 2.6rem; font-variant-numeric: tabular-nums; text-shadow: 0 0 24px currentColor; }
+.slot-ok { min-width: 160px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.slot-machine.done .slot-ok { opacity: 1; pointer-events: auto; }
+.slot-machine.done .slot-msg { animation: pop .45s cubic-bezier(.2,1.6,.4,1); }
+
+/* palanca */
+.lever { position: absolute; right: -26px; top: 120px; width: 12px; height: 110px; border-radius: 6px; background: linear-gradient(90deg, #8a8a8a, #eee, #8a8a8a); transform-origin: 50% 100%; box-shadow: 0 4px 8px rgba(0,0,0,.5); }
+.lever span { position: absolute; top: -18px; left: 50%; width: 28px; height: 28px; margin-left: -14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a8a, #c0142a 60%, #6b0f19); box-shadow: 0 3px 6px rgba(0,0,0,.6); }
+.slot-machine.pulling .lever { animation: palanca .6s ease-in-out; }
+@keyframes palanca { 40% { transform: scaleY(-.55); } 100% { transform: none; } }
+@media (max-width: 440px) { .lever { display: none; } }
+
+/* ganar */
+.slot-machine.done.gana, .slot-machine.done.jackpot { animation: brillo 1s ease-in-out 3; }
+.slot-machine.done.gana .reel, .slot-machine.done.jackpot .reel { animation: reelWin .5s ease-in-out 4 alternate; }
+@keyframes brillo { 50% { box-shadow: inset 0 0 0 6px rgba(0,0,0,.25), inset 0 0 0 7px rgba(232,194,90,.9), 0 30px 80px rgba(0,0,0,.7), 0 0 90px rgba(232,194,90,.7); } }
+@keyframes reelWin { to { box-shadow: 0 0 0 3px var(--gold), 0 0 22px var(--gold); } }
+.slot-machine.done.jackpot .slot-msg { font-size: 1.7rem; background: var(--gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; animation: pop .45s cubic-bezier(.2,1.6,.4,1), latido .8s ease-in-out .5s infinite; }
+@keyframes latido { 50% { transform: scale(1.12); } }
+
+/* perder */
+.slot-machine.done.pierde, .slot-machine.done.palo { animation: temblor .5s cubic-bezier(.36,.07,.19,.97); }
+.slot-machine.done.palo { animation: temblor .6s cubic-bezier(.36,.07,.19,.97) 2; }
+.slot-machine.done.pierde .reel, .slot-machine.done.palo .reel { filter: grayscale(.7) brightness(.8); transition: filter .4s; }
+.slot-machine.done.pierde > .bulbs, .slot-machine.done.palo > .bulbs { animation: none; filter: grayscale(1) brightness(.6); }
+@keyframes temblor {
+  10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-8px) rotate(-1deg); } 40%, 60% { transform: translateX(8px) rotate(1deg); }
+}
+@keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* lluvia de monedas */
+.coin {
+  position: absolute; top: -60px; z-index: 0; pointer-events: none;
+  width: var(--s); height: var(--s); border-radius: 50%;
+  display: grid; place-items: center;
+  font: 900 calc(var(--s) * .55) var(--display); color: #7a5410;
+  background: radial-gradient(circle at 35% 30%, #fff6c8, #f3d77c 35%, #c9982f 70%, #8a6418);
+  box-shadow: inset 0 0 0 2px rgba(138,100,24,.8), 0 3px 6px rgba(0,0,0,.4);
+  animation: caer var(--d) cubic-bezier(.4,.1,.8,.6) var(--delay) forwards;
+}
+@keyframes caer {
+  0%   { transform: translate(0, 0) rotateY(0); opacity: 1; }
+  100% { transform: translate(var(--x), 110vh) rotateY(1080deg); opacity: .9; }
+}
+.slot-machine { z-index: 1; }
+
+/* =====================================================================
+   ANIMACIONES GENERALES
+   ===================================================================== */
+.view:not([hidden]) { animation: entrar .35s ease both; }
+@keyframes entrar { from { opacity: 0; transform: translateY(10px); } }
+
+.podium li, .feed li, #general-body tr { animation: entrarLado .4s ease both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes entrarLado { from { opacity: 0; transform: translateX(-12px); } }
+.podium li:first-child .ficha { animation: girarFicha 1s cubic-bezier(.2,.8,.3,1) .2s both; }
+@keyframes girarFicha { from { transform: rotate(-540deg) scale(.4); } }
+
+.stat.main .value.flash { animation: pop .5s cubic-bezier(.2,1.6,.4,1); }
+.btn.primary:not(:disabled):hover { animation: brilloBtn 1.2s ease-in-out infinite; }
+@keyframes brilloBtn { 50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 4px 0 var(--gold-lo), 0 10px 22px rgba(0,0,0,.45), 0 0 18px rgba(232,194,90,.55); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+@media (max-height: 680px) {
+  .slot-machine { --slot-h: 70px; padding-bottom: 1rem; }
+  .sym { font-size: 2.2rem; }
+  .seven { font-size: 2.6rem; }
+  .slot-title b { font-size: 1.5rem; }
+  .slot-result { min-height: 4.2rem; margin: .6rem 0 .4rem; }
+  .slot-amt { font-size: 2rem; }
+  .lever { top: 90px; height: 80px; }
+}

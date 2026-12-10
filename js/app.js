@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, EMAIL_DOMAIN } from './config.js';
+import { mostrarSlot } from './slot.js';
 
 // ---------- utilidades ----------
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -98,6 +99,7 @@ function iniciar() {
       me = null;
       todas = [];
       grupos = [];
+      balanceAnterior = null;
       $('#app').hidden = true;
       $('#auth').hidden = false;
       return;
@@ -218,10 +220,16 @@ function iniciar() {
     btn.disabled = false;
     if (error) { toast('No se pudo guardar: ' + error.message, true); return; }
 
-    const r = fila.salida - fila.entrada;
-    toast(editId ? 'Visita actualizada' : `Visita guardada: ${signed(r)} ${r > 0 ? '🤑' : r < 0 ? '😬' : '😐'}`);
+    const r = Math.round((fila.salida - fila.entrada) * 100) / 100;
+    const eraEdicion = !!editId;
     resetForm();
-    await cargar();
+    if (eraEdicion) {
+      toast('Visita actualizada');
+      await cargar();
+    } else {
+      // la tragaperras mientras se recargan los datos por detrás
+      await Promise.all([mostrarSlot({ resultado: r, entrada: fila.entrada }), cargar()]);
+    }
   });
 
   function editar(id) {
@@ -252,6 +260,19 @@ function iniciar() {
   }
 
   // ===== MI RESUMEN =====
+  let balanceAnterior = null;
+  function contarHasta(el, desdeV, hastaV, ms = 900) {
+    if (desdeV === hastaV || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = signed(hastaV); return; }
+    const t0 = performance.now();
+    const paso = (t) => {
+      const p = Math.min(1, (t - t0) / ms);
+      const v = desdeV + (hastaV - desdeV) * (1 - Math.pow(1 - p, 3));
+      el.textContent = signed(Math.round(v * 100) / 100);
+      if (p < 1) requestAnimationFrame(paso);
+    };
+    requestAnimationFrame(paso);
+    el.classList.add('flash');
+  }
   function pintarResumen() {
     const m = mias();
     const total = m.reduce((a, r) => a + r.resultado, 0);
@@ -268,6 +289,8 @@ function iniciar() {
       <div class="stat"><div class="label">Mejor visita</div><div class="value ${tone(mejor)}">${m.length ? signed(mejor) : '—'}</div></div>
       <div class="stat"><div class="label">Peor visita</div><div class="value ${tone(peor)}">${m.length ? signed(peor) : '—'}</div></div>
       <div class="stat"><div class="label">Rentabilidad</div><div class="value ${tone(total)}">${metido ? pct(total / metido) : '—'}</div></div>`;
+    contarHasta($('.stat.main .value'), balanceAnterior ?? 0, total);
+    balanceAnterior = total;
 
     // lugares ya usados para autocompletar
     const lugares = [...new Set(todas.map((r) => r.lugar).filter(Boolean))];
@@ -393,7 +416,7 @@ function iniciar() {
 
     const podio = (arr, vacio) => arr.length
       ? arr.map((j, i) => `
-          <li class="${j.id === me.id ? 'me' : ''}">
+          <li class="${j.id === me.id ? 'me' : ''}" style="--i:${i}">
             <span class="ficha ${['ficha-oro', 'ficha-plata', 'ficha-bronce'][i] ?? 'ficha-negra'}">${i + 1}</span>
             <span class="who">${esc(j.nombre)}${j.id === me.id ? ' <em class="tu">(tú)</em>' : ''}<small>${j.n} visita${j.n === 1 ? '' : 's'}</small></span>
             <span class="amt ${tone(j.total)}">${signed(j.total)}</span>
@@ -418,7 +441,7 @@ function iniciar() {
     // clasificación general
     $('#general-empty').hidden = filas.length > 0;
     $('#general-body').innerHTML = lista.map((j, i) => `
-      <tr class="${j.id === me.id ? 'me' : ''}">
+      <tr class="${j.id === me.id ? 'me' : ''}" style="--i:${i}">
         <td>${i + 1}</td>
         <td><strong>${esc(j.nombre)}</strong></td>
         <td class="num">${j.n}</td>
@@ -429,8 +452,8 @@ function iniciar() {
       </tr>`).join('');
 
     // actividad reciente del grupo
-    $('#feed').innerHTML = filas.slice(0, 15).map((r) => `
-      <li>
+    $('#feed').innerHTML = filas.slice(0, 15).map((r, i) => `
+      <li style="--i:${i}">
         <span class="ficha ${r.resultado > 0 ? 'ficha-oro' : r.resultado < 0 ? 'ficha-roja' : 'ficha-negra'}" aria-hidden="true"></span>
         <span class="what"><strong>${esc(r.username)}</strong> ${r.lugar ? 'en ' + esc(r.lugar) : ''}
           <small>${fecha(r.fecha)} · metió ${money(r.entrada)}, salió con ${money(r.salida)}</small></span>
@@ -495,7 +518,7 @@ function iniciar() {
       .sort((a, b) => b.total - a.total);
     ol.innerHTML = lista.length
       ? lista.map((g, i) => `
-          <li class="${g.soy_miembro ? 'me' : ''}">
+          <li class="${g.soy_miembro ? 'me' : ''}" style="--i:${i}">
             <span class="ficha ${['ficha-oro', 'ficha-plata', 'ficha-bronce'][i] ?? 'ficha-negra'}">${i + 1}</span>
             <span class="who">${esc(g.nombre)}${g.soy_miembro ? ' <em class="tu">(tu grupo)</em>' : ''}
               <small>${g.miembros} miembro${g.miembros === 1 ? '' : 's'} · ${g.visitas} visita${g.visitas === 1 ? '' : 's'} · media ${signed(g.miembros ? g.total / g.miembros : 0)} por cabeza</small></span>
