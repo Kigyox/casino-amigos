@@ -35,7 +35,11 @@ function iniciar() {
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let me = null;        // { id, username }
-  let todas = [];       // todas las visitas del grupo
+  let todas = [];       // visitas visibles (mías + compañeros de grupo)
+  let grupos = [];      // mis grupos con sus miembros
+  let grupoSel = localStorage.getItem('grupoSel');
+  let codigoInvitacion = (new URLSearchParams(location.search).get('codigo') || '').trim().toUpperCase().slice(0, 6) || null;
+  if (codigoInvitacion) $('#invite-note').hidden = false;
   let editId = null;    // visita en edición
   let periodo = 'todo';
   let modo = 'login';
@@ -93,6 +97,7 @@ function iniciar() {
     if (!session) {
       me = null;
       todas = [];
+      grupos = [];
       $('#app').hidden = true;
       $('#auth').hidden = false;
       return;
@@ -105,17 +110,39 @@ function iniciar() {
     $('#app').hidden = false;
     $('#auth-form').reset();
     resetForm();
+    irA('resumen');
     await cargar();
+    if (codigoInvitacion) {
+      irA('grupos');
+      $('#form-unirse').codigo.value = codigoInvitacion;
+      toast('Pulsa "Unirme" para entrar en el grupo ' + codigoInvitacion);
+      codigoInvitacion = null;
+      $('#invite-note').hidden = true;
+      history.replaceState(null, '', location.pathname);
+    }
   }
 
   // ===== DATOS =====
   async function cargar() {
-    const { data, error } = await sb
-      .from('sesiones')
-      .select('id, user_id, fecha, lugar, entrada, salida, resultado, notas, created_at, profiles(username)')
-      .order('fecha', { ascending: false })
-      .order('created_at', { ascending: false });
+    const [ses, grp] = await Promise.all([
+      sb.from('sesiones')
+        .select('id, user_id, fecha, lugar, entrada, salida, resultado, notas, created_at, profiles(username)')
+        .order('fecha', { ascending: false })
+        .order('created_at', { ascending: false }),
+      sb.from('grupos')
+        .select('id, nombre, codigo, creado_por, created_at, miembros(user_id, joined_at, profiles(username))')
+        .order('created_at', { ascending: true }),
+    ]);
+    const { data, error } = ses;
     if (error) { toast('Error cargando datos: ' + error.message, true); return; }
+    if (grp.error) toast('Error cargando grupos: ' + grp.error.message, true);
+    grupos = (grp.data ?? []).map((g) => ({
+      ...g,
+      miembros: (g.miembros ?? [])
+        .map((m) => ({ id: m.user_id, username: m.profiles?.username ?? '¿?' }))
+        .sort((a, b) => a.username.localeCompare(b.username)),
+    }));
+    if (!grupos.some((g) => g.id === grupoSel)) grupoSel = grupos[0]?.id ?? null;
     todas = data.map((r) => ({
       ...r,
       entrada: Number(r.entrada),
@@ -130,12 +157,14 @@ function iniciar() {
     pintarResumen();
     pintarHistorial();
     pintarRanking();
+    pintarGrupos();
   }
 
   const mias = () => todas.filter((r) => r.user_id === me.id);
 
   // ===== NAVEGACIÓN =====
   $$('.nav-btn').forEach((b) => b.addEventListener('click', () => irA(b.dataset.view)));
+  $$('[data-goto]').forEach((b) => b.addEventListener('click', () => irA(b.dataset.goto)));
   function irA(vista) {
     $$('.nav-btn').forEach((x) => x.classList.toggle('active', x.dataset.view === vista));
     $$('.view').forEach((v) => { v.hidden = v.id !== 'view-' + vista; });
@@ -309,29 +338,51 @@ function iniciar() {
   });
 
   // ===== RANKING =====
-  $$('.chip').forEach((c) => c.addEventListener('click', () => {
+  // El periodo es común a "Ranking" y "Grupos"
+  $$('.chip[data-periodo]').forEach((c) => c.addEventListener('click', () => {
     periodo = c.dataset.periodo;
-    $$('.chip').forEach((x) => x.classList.toggle('active', x === c));
+    $$('.chip[data-periodo]').forEach((x) => x.classList.toggle('active', x.dataset.periodo === periodo));
     pintarRanking();
+    pintarRankingGrupos();
   }));
 
-  function enPeriodo(r) {
+  // Primer día incluido en el periodo (YYYY-MM-DD) o null = desde siempre
+  function desde() {
     const h = hoy();
-    if (periodo === 'anio') return r.fecha.slice(0, 4) === h.slice(0, 4);
-    if (periodo === 'mes') return r.fecha.slice(0, 7) === h.slice(0, 7);
+    if (periodo === 'anio') return h.slice(0, 4) + '-01-01';
+    if (periodo === 'mes') return h.slice(0, 7) + '-01';
     if (periodo === '30d') {
       const d = new Date();
       d.setDate(d.getDate() - 30);
-      return r.fecha >= d.toLocaleDateString('sv-SE');
+      return d.toLocaleDateString('sv-SE');
     }
-    return true;
+    return null;
   }
+  const enPeriodo = (r, d = desde()) => !d || r.fecha >= d;
+
+  $('#sel-grupo').addEventListener('change', (e) => {
+    grupoSel = e.target.value;
+    localStorage.setItem('grupoSel', grupoSel);
+    pintarRanking();
+  });
 
   function pintarRanking() {
-    const filas = todas.filter(enPeriodo);
-    const jug = new Map();
+    const sinGrupo = grupos.length === 0;
+    $('#sin-grupo').hidden = !sinGrupo;
+    $('#ranking-contenido').hidden = sinGrupo;
+    if (sinGrupo) return;
+
+    const grupo = grupos.find((g) => g.id === grupoSel) ?? grupos[0];
+    $('#sel-grupo').innerHTML = grupos.map((g) =>
+      `<option value="${g.id}" ${g.id === grupo.id ? 'selected' : ''}>${esc(g.nombre)}</option>`).join('');
+
+    const ids = new Set(grupo.miembros.map((m) => m.id));
+    const d = desde();
+    const filas = todas.filter((r) => ids.has(r.user_id) && enPeriodo(r, d));
+    const jug = new Map(grupo.miembros.map((m) =>
+      [m.id, { id: m.id, nombre: m.username, total: 0, metido: 0, n: 0, ganadas: 0 }]));
     for (const r of filas) {
-      const j = jug.get(r.user_id) ?? { id: r.user_id, nombre: r.username, total: 0, metido: 0, n: 0, ganadas: 0 };
+      const j = jug.get(r.user_id);
       j.total += r.resultado;
       j.metido += r.entrada;
       j.n += 1;
@@ -365,7 +416,7 @@ function iniciar() {
     record(ultimo && ultimo.resultado < 0 ? ultimo : null, '#record-peor');
 
     // clasificación general
-    $('#general-empty').hidden = lista.length > 0;
+    $('#general-empty').hidden = filas.length > 0;
     $('#general-body').innerHTML = lista.map((j, i) => `
       <tr class="${j.id === me.id ? 'me' : ''}">
         <td>${i + 1}</td>
@@ -373,7 +424,7 @@ function iniciar() {
         <td class="num">${j.n}</td>
         <td class="num">${money(j.metido)}</td>
         <td class="num ${tone(j.total)}"><strong>${signed(j.total)}</strong></td>
-        <td class="num">${pct(j.ganadas / j.n)}</td>
+        <td class="num">${j.n ? pct(j.ganadas / j.n) : '—'}</td>
         <td class="num ${tone(j.total)}">${j.metido ? pct(j.total / j.metido) : '—'}</td>
       </tr>`).join('');
 
@@ -386,4 +437,122 @@ function iniciar() {
         <span class="amt ${tone(r.resultado)}">${signed(r.resultado)}</span>
       </li>`).join('') || '<li class="muted">Sin visitas en este periodo.</li>';
   }
+
+  // ===== GRUPOS =====
+  const enlaceInvitacion = (codigo) => `${location.origin}${location.pathname}?codigo=${codigo}`;
+
+  async function copiar(texto, msg) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      toast(msg);
+    } catch {
+      prompt('Copia esto:', texto);
+    }
+  }
+
+  function pintarGrupos() {
+    const d = desde();
+    $('#mis-grupos-empty').hidden = grupos.length > 0;
+    $('#mis-grupos').innerHTML = grupos.map((g) => {
+      const ids = new Set(g.miembros.map((m) => m.id));
+      const total = todas.filter((r) => ids.has(r.user_id) && enPeriodo(r, d)).reduce((a, r) => a + r.resultado, 0);
+      return `
+        <div class="card grupo">
+          <div class="grupo-head">
+            <div>
+              <h3>${esc(g.nombre)}</h3>
+              <span class="muted">${g.miembros.length} miembro${g.miembros.length === 1 ? '' : 's'}</span>
+            </div>
+            <span class="total ${tone(total)}" title="Balance del grupo en el periodo">${signed(total)}</span>
+          </div>
+          <div class="codigo">
+            <div><span class="lbl">Código</span><strong>${esc(g.codigo)}</strong></div>
+            <div class="btns">
+              <button class="btn ghost small" data-copiar-codigo="${esc(g.codigo)}">Copiar código</button>
+              <button class="btn ghost small" data-copiar-enlace="${esc(g.codigo)}">Copiar enlace</button>
+            </div>
+          </div>
+          <ul class="miembros">
+            ${g.miembros.map((m) => `<li class="${m.id === me.id ? 'me' : ''}"><span class="ficha ficha-negra"></span>${esc(m.username)}</li>`).join('')}
+          </ul>
+          <div class="grupo-actions">
+            <button class="btn ghost small" data-ver-grupo="${g.id}">Ver ranking</button>
+            <button class="btn danger small" data-salir-grupo="${g.id}">Salir del grupo</button>
+          </div>
+        </div>`;
+    }).join('');
+    pintarRankingGrupos();
+  }
+
+  let rankingReq = 0;
+  async function pintarRankingGrupos() {
+    const req = ++rankingReq;
+    const { data, error } = await sb.rpc('ranking_grupos', { p_desde: desde() });
+    if (req !== rankingReq) return; // llegó una respuesta más nueva
+    const ol = $('#rank-grupos');
+    if (error) { ol.innerHTML = `<li class="empty-li">No se pudo cargar: ${esc(error.message)}</li>`; return; }
+    const lista = (data ?? []).map((g) => ({ ...g, total: Number(g.total), metido: Number(g.metido) }))
+      .sort((a, b) => b.total - a.total);
+    ol.innerHTML = lista.length
+      ? lista.map((g, i) => `
+          <li class="${g.soy_miembro ? 'me' : ''}">
+            <span class="ficha ${['ficha-oro', 'ficha-plata', 'ficha-bronce'][i] ?? 'ficha-negra'}">${i + 1}</span>
+            <span class="who">${esc(g.nombre)}${g.soy_miembro ? ' <em class="tu">(tu grupo)</em>' : ''}
+              <small>${g.miembros} miembro${g.miembros === 1 ? '' : 's'} · ${g.visitas} visita${g.visitas === 1 ? '' : 's'} · media ${signed(g.miembros ? g.total / g.miembros : 0)} por cabeza</small></span>
+            <span class="amt ${tone(g.total)}">${signed(g.total)}</span>
+          </li>`).join('')
+      : '<li class="empty-li">Todavía no hay grupos. ¡Crea el primero!</li>';
+  }
+
+  $('#mis-grupos').addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.copiarCodigo) copiar(b.dataset.copiarCodigo, 'Código copiado');
+    if (b.dataset.copiarEnlace) copiar(enlaceInvitacion(b.dataset.copiarEnlace), 'Enlace de invitación copiado');
+    if (b.dataset.verGrupo) {
+      grupoSel = b.dataset.verGrupo;
+      localStorage.setItem('grupoSel', grupoSel);
+      pintarRanking();
+      irA('ranking');
+    }
+    if (b.dataset.salirGrupo) {
+      const g = grupos.find((x) => x.id === b.dataset.salirGrupo);
+      const ultimo = g && g.miembros.length === 1;
+      if (!g || !confirm(`¿Salir del grupo "${g.nombre}"?${ultimo ? '\nEres el último miembro: el grupo se borrará.' : ''}`)) return;
+      const { error } = await sb.rpc('salir_grupo', { p_grupo: g.id });
+      if (error) { toast('No se pudo salir: ' + error.message, true); return; }
+      toast(`Has salido de "${g.nombre}"`);
+      await cargar();
+    }
+  });
+
+  $('#form-crear').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const btn = f.querySelector('button');
+    btn.disabled = true;
+    const { data, error } = await sb.rpc('crear_grupo', { p_nombre: f.nombre.value.trim() });
+    btn.disabled = false;
+    if (error) { toast(error.message, true); return; }
+    f.reset();
+    grupoSel = data.id;
+    localStorage.setItem('grupoSel', grupoSel);
+    toast(`Grupo "${data.nombre}" creado. Código: ${data.codigo}`);
+    await cargar();
+  });
+
+  $('#form-unirse').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const btn = f.querySelector('button');
+    btn.disabled = true;
+    const { data, error } = await sb.rpc('unirse_grupo', { p_codigo: f.codigo.value.trim().toUpperCase() });
+    btn.disabled = false;
+    if (error) { toast(error.message, true); return; }
+    f.reset();
+    grupoSel = data.id;
+    localStorage.setItem('grupoSel', grupoSel);
+    toast(`¡Bienvenido a "${data.nombre}"! 🎉`);
+    await cargar();
+  });
 }

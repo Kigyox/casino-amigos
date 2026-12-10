@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#062a1c">
-  <title>Casino entre amigos</title>
+  <title>Ranking Casino</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎰</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,8 +33,9 @@
         <div class="bulbs" aria-hidden="true"></div>
         <div class="auth-head">
           <div class="suits" aria-hidden="true"><span>♠</span><span class="red">♥</span><span>♣</span><span class="red">♦</span></div>
-          <h1 class="logo">Casino<small>entre amigos</small></h1>
+          <h1 class="logo"><small>Ranking</small>Casino</h1>
           <p class="muted tagline">Apunta lo que metes, lo que sacas, y mira quién va ganando.</p>
+          <p class="invite-note" id="invite-note" hidden>🎟️ Te han invitado a un grupo. Entra o crea tu cuenta para unirte.</p>
         </div>
         <div class="tabs" role="tablist">
           <button type="button" class="tab active" data-mode="login">Entrar</button>
@@ -60,7 +61,7 @@
   <div id="app" hidden>
     <div class="bulbs top" aria-hidden="true"></div>
     <header class="topbar">
-      <div class="logo small">Casino<small>entre amigos</small></div>
+      <div class="logo small"><small>Ranking</small>Casino</div>
       <div class="user">
         <span class="ficha ficha-roja mini" aria-hidden="true"></span>
         <span id="me-name"></span>
@@ -72,6 +73,7 @@
       <button class="nav-btn active" data-view="resumen"><span class="suit">♠</span> Mi resumen</button>
       <button class="nav-btn" data-view="historial"><span class="suit red">♥</span> Mi historial</button>
       <button class="nav-btn" data-view="ranking"><span class="suit">♣</span> Ranking</button>
+      <button class="nav-btn" data-view="grupos"><span class="suit red">♦</span> Grupos</button>
     </nav>
 
     <main>
@@ -124,7 +126,18 @@
 
       <!-- RANKING -->
       <section id="view-ranking" class="view" hidden>
+        <div class="card sin-grupo" id="sin-grupo" hidden>
+          <span class="ficha ficha-negra" aria-hidden="true"></span>
+          <h2>Todavía no estás en ningún grupo</h2>
+          <p class="muted">El ranking se hace dentro de cada grupo. Crea uno y pasa el código a tus amigos, o únete con el código que te hayan dado.</p>
+          <button class="btn primary" data-goto="grupos">Ir a grupos</button>
+        </div>
+
+        <div id="ranking-contenido">
         <div class="filters">
+          <label class="sel-grupo">Grupo
+            <select id="sel-grupo"></select>
+          </label>
           <span class="muted">Periodo</span>
           <button class="chip active" data-periodo="todo">Todo</button>
           <button class="chip" data-periodo="anio">Este año</button>
@@ -169,6 +182,49 @@
           <h2><span class="suit red">♦</span> Últimas visitas del grupo</h2>
           <ul class="feed" id="feed"></ul>
         </div>
+        </div>
+      </section>
+
+      <!-- GRUPOS -->
+      <section id="view-grupos" class="view" hidden>
+        <div class="filters">
+          <span class="muted">Periodo</span>
+          <button class="chip active" data-periodo="todo">Todo</button>
+          <button class="chip" data-periodo="anio">Este año</button>
+          <button class="chip" data-periodo="mes">Este mes</button>
+          <button class="chip" data-periodo="30d">Últimos 30 días</button>
+        </div>
+
+        <div class="card guerra">
+          <h2><span class="crown">⚔</span> Ranking entre grupos</h2>
+          <p class="muted small-note">Suma de lo que han ganado o perdido todos los miembros de cada grupo.</p>
+          <ol class="podium" id="rank-grupos"></ol>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2><span class="suit">♠</span> Crear grupo</h2>
+            <form id="form-crear" class="inline-form">
+              <label>Nombre del grupo
+                <input name="nombre" required minlength="3" maxlength="30" placeholder="ej: Los del barrio">
+              </label>
+              <button class="btn primary" type="submit">Crear</button>
+            </form>
+          </div>
+          <div class="card">
+            <h2><span class="suit red">♥</span> Unirse con código</h2>
+            <form id="form-unirse" class="inline-form">
+              <label>Código del grupo
+                <input name="codigo" required minlength="6" maxlength="6" placeholder="ej: A1B2C3" class="code-input" autocomplete="off">
+              </label>
+              <button class="btn primary" type="submit">Unirme</button>
+            </form>
+          </div>
+        </div>
+
+        <h2 class="section-title"><span class="suit">♣</span> Mis grupos</h2>
+        <div class="grupos-grid" id="mis-grupos"></div>
+        <p class="empty" id="mis-grupos-empty" hidden>Aún no estás en ningún grupo. Crea uno o únete con un código.</p>
       </section>
     </main>
     <footer class="foot">

@@ -1,6 +1,7 @@
 -- =====================================================================
---  Casino entre amigos · esquema de base de datos (Supabase / Postgres)
+--  Ranking Casino · esquema de base de datos (Supabase / Postgres)
 --  Pega todo este archivo en Supabase → SQL Editor → Run
+--  Después ejecuta también supabase/grupos.sql
 -- =====================================================================
 
 -- Perfiles: un perfil por usuario registrado
@@ -37,7 +38,7 @@ grant usage, select on all sequences in schema public to authenticated;
 
 -- ---------------------------------------------------------------------
 --  Seguridad (Row Level Security)
---  · Cualquier usuario con sesión iniciada puede VER todo (para el ranking)
+--  · Cada uno ve sus visitas (las de sus compañeros de grupo: ver grupos.sql)
 --  · Cada uno solo puede CREAR / EDITAR / BORRAR sus propias visitas
 --  · Quien no ha iniciado sesión no ve nada
 -- ---------------------------------------------------------------------
@@ -47,6 +48,7 @@ alter table public.sesiones enable row level security;
 drop policy if exists "perfiles visibles"    on public.profiles;
 drop policy if exists "editar mi perfil"     on public.profiles;
 drop policy if exists "sesiones visibles"    on public.sesiones;
+drop policy if exists "ver mis sesiones"     on public.sesiones;
 drop policy if exists "crear mis sesiones"   on public.sesiones;
 drop policy if exists "editar mis sesiones"  on public.sesiones;
 drop policy if exists "borrar mis sesiones"  on public.sesiones;
@@ -58,8 +60,8 @@ create policy "editar mi perfil" on public.profiles
   for update to authenticated
   using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 
-create policy "sesiones visibles" on public.sesiones
-  for select to authenticated using (true);
+create policy "ver mis sesiones" on public.sesiones
+  for select to authenticated using ((select auth.uid()) = user_id);
 
 create policy "crear mis sesiones" on public.sesiones
   for insert to authenticated with check ((select auth.uid()) = user_id);

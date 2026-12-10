@@ -1,5 +1,5 @@
 /* =====================================================================
-   Casino entre amigos · tapete verde, oro y fichas
+   Ranking Casino · tapete verde, oro y fichas
    ===================================================================== */
 :root {
   --felt: #0b5134;
@@ -60,12 +60,12 @@ code { background: #0007; padding: .1em .35em; border-radius: 5px; }
   filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(232,194,90,.25));
 }
 .logo small {
-  display: block; margin-top: .45rem;
+  display: block; margin: 0 0 .5rem; padding-left: .5em;
   font-family: var(--body); font-weight: 500; font-size: .8rem; letter-spacing: .5em;
   color: var(--gold); -webkit-text-fill-color: var(--gold);
 }
 .logo.small { font-size: 1.35rem; }
-.logo.small small { font-size: .58rem; letter-spacing: .42em; margin-top: .25rem; }
+.logo.small small { font-size: .55rem; letter-spacing: .5em; margin: 0 0 .25rem; }
 
 .suits { display: flex; justify-content: center; gap: .9rem; font-family: Georgia, serif; font-size: 1.15rem; color: var(--text); opacity: .9; }
 
@@ -304,3 +304,54 @@ tr.me td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 }
 #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
 #toast.err { border-color: var(--neg); }
+
+/* ---------- grupos ---------- */
+.invite-note {
+  margin: 1rem 0 0; padding: .6rem .8rem; border-radius: 10px;
+  background: rgba(232,194,90,.12); border: 1px dashed var(--gold); color: var(--gold-hi); font-size: .9rem;
+}
+.small-note { font-size: .85rem; margin: -.5rem 0 1rem; }
+.section-title { margin: .5rem 0 1rem; }
+
+.sin-grupo { text-align: center; padding: 2.2rem 1.5rem; }
+.sin-grupo .ficha { --s: 56px; margin-bottom: 1rem; }
+.sin-grupo h2 { justify-content: center; }
+.sin-grupo p { max-width: 460px; margin: 0 auto 1.3rem; }
+
+.sel-grupo { display: flex; align-items: center; gap: .5rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .14em; color: var(--gold); font-weight: 600; margin-right: .8rem; }
+select {
+  font: inherit; font-size: .95rem; text-transform: none; letter-spacing: normal;
+  background: rgba(0,0,0,.45); color: var(--text);
+  border: 1px solid var(--gold); border-radius: 999px; padding: .4rem 2rem .4rem .9rem;
+  appearance: none; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%), linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+  background-position: right 1rem center, right .7rem center; background-size: 5px 5px; background-repeat: no-repeat;
+}
+select option { background: #062a1c; color: var(--text); }
+
+.inline-form { display: flex; gap: .7rem; align-items: flex-end; }
+.inline-form label { flex: 1; margin-bottom: 0; }
+.code-input { text-transform: uppercase; letter-spacing: .35em; font-family: var(--display); font-weight: 800; }
+@media (max-width: 480px) { .inline-form { flex-direction: column; align-items: stretch; } }
+
+.grupos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem; }
+.grupos-grid > .card { margin-bottom: 0; display: flex; flex-direction: column; }
+.grupo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; }
+.grupo-head h3 { font-size: 1.15rem; color: var(--gold-hi); margin-bottom: .3rem; }
+.grupo-head .total { font-family: var(--display); font-weight: 900; font-size: 1.25rem; white-space: nowrap; }
+.codigo {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  margin: .9rem 0; padding: .6rem .8rem; border-radius: 12px;
+  background: #0a0604; border: 1.5px solid var(--gold-lo);
+  box-shadow: inset 0 0 0 2px #000, inset 0 0 0 3px rgba(232,194,90,.3);
+}
+.codigo .lbl { font-size: .65rem; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.codigo strong { display: block; font-family: var(--display); font-size: 1.5rem; letter-spacing: .3em; color: var(--gold-hi); }
+.codigo .btns { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
+.miembros { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.miembros li { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem .25rem .3rem; border-radius: 999px; background: rgba(0,0,0,.35); border: 1px solid var(--line); font-size: .85rem; }
+.miembros li.me { border-color: var(--gold); color: var(--gold-hi); }
+.miembros .ficha { --s: 18px; }
+.grupo-actions { margin-top: auto; display: flex; justify-content: space-between; gap: .5rem; }
+.btn.danger { background: transparent; color: var(--neg); border-color: rgba(255,100,117,.4); }
+.btn.danger:hover { border-color: var(--neg); }
