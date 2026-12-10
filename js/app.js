@@ -262,11 +262,23 @@ function iniciar() {
     const x = (i) => P + (i * (W - 2 * P)) / (puntos.length - 1);
     const y = (v) => P + ((max - v) * (H - 2 * P)) / span;
     const linea = puntos.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-    const color = acc >= 0 ? 'var(--pos)' : 'var(--neg)';
+    const area = `${x(0).toFixed(1)},${y(0).toFixed(1)} ${linea} ${x(puntos.length - 1).toFixed(1)},${y(0).toFixed(1)}`;
+    const last = puntos.length - 1;
     cont.innerHTML = `
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Balance acumulado: ${signed(acc)}">
-        <line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-        <polyline points="${linea}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        <defs>
+          <linearGradient id="g-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e8c25a" stop-opacity=".35"/>
+            <stop offset="1" stop-color="#e8c25a" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="g-line" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#a87c22"/><stop offset=".5" stop-color="#fff1b5"/><stop offset="1" stop-color="#e8c25a"/>
+          </linearGradient>
+        </defs>
+        <polygon points="${area}" fill="url(#g-area)"/>
+        <line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(232,194,90,.45)" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>
+        <polyline points="${linea}" fill="none" stroke="url(#g-line)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <circle cx="${x(last)}" cy="${y(acc)}" r="4" fill="${acc >= 0 ? 'var(--pos)' : 'var(--neg)'}" stroke="#000" vector-effect="non-scaling-stroke"/>
       </svg>`;
   }
 
@@ -331,7 +343,7 @@ function iniciar() {
     const podio = (arr, vacio) => arr.length
       ? arr.map((j, i) => `
           <li class="${j.id === me.id ? 'me' : ''}">
-            <span class="pos-n">${['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
+            <span class="ficha ${['ficha-oro', 'ficha-plata', 'ficha-bronce'][i] ?? 'ficha-negra'}">${i + 1}</span>
             <span class="who">${esc(j.nombre)}${j.id === me.id ? ' <em class="tu">(tú)</em>' : ''}<small>${j.n} visita${j.n === 1 ? '' : 's'}</small></span>
             <span class="amt ${tone(j.total)}">${signed(j.total)}</span>
           </li>`).join('')
@@ -368,6 +380,7 @@ function iniciar() {
     // actividad reciente del grupo
     $('#feed').innerHTML = filas.slice(0, 15).map((r) => `
       <li>
+        <span class="ficha ${r.resultado > 0 ? 'ficha-oro' : r.resultado < 0 ? 'ficha-roja' : 'ficha-negra'}" aria-hidden="true"></span>
         <span class="what"><strong>${esc(r.username)}</strong> ${r.lugar ? 'en ' + esc(r.lugar) : ''}
           <small>${fecha(r.fecha)} · metió ${money(r.entrada)}, salió con ${money(r.salida)}</small></span>
         <span class="amt ${tone(r.resultado)}">${signed(r.resultado)}</span>
