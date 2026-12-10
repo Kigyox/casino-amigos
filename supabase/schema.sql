@@ -27,6 +27,15 @@ create index if not exists sesiones_user_idx  on public.sesiones (user_id);
 create index if not exists sesiones_fecha_idx on public.sesiones (fecha desc);
 
 -- ---------------------------------------------------------------------
+--  Permisos de tabla (los proyectos nuevos de Supabase no los dan solos)
+--  Solo usuarios con sesión iniciada; las filas las filtra RLS (abajo).
+-- ---------------------------------------------------------------------
+grant usage on schema public to authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.sesiones to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+-- ---------------------------------------------------------------------
 --  Seguridad (Row Level Security)
 --  · Cualquier usuario con sesión iniciada puede VER todo (para el ranking)
 --  · Cada uno solo puede CREAR / EDITAR / BORRAR sus propias visitas
